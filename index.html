@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZipChat - Advanced Secure Messenger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        body { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.3); border-radius: 4px; }
+    </style>
+</head>
+<body class="h-screen flex items-center justify-center text-slate-200 font-sans p-4">
+
+    <div id="auth-container" class="w-full max-w-md glass-panel rounded-2xl p-8 shadow-2xl mx-auto transition-all duration-300">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-500/50">
+                <i class="fa-solid fa-bolt text-3xl text-white"></i>
+            </div>
+            <h1 class="text-3xl font-extrabold text-white tracking-tight">ZipChat</h1>
+            <p class="text-slate-400 mt-2">Xavfsiz ekotizimga xush kelibsiz</p>
+        </div>
+
+        <div id="step-phone" class="space-y-5">
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Telefon raqamingiz</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 font-medium">+998</span>
+                    <input type="tel" id="phone-input" placeholder="901234567"
+                        class="w-full bg-slate-900/60 border border-slate-700 rounded-xl py-3.5 pl-16 pr-4 text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all text-lg">
+                </div>
+            </div>
+            <button onclick="sendVerificationCode()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3.5 rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2">
+                <span>Davom etish</span> <i class="fa-solid fa-arrow-right text-sm"></i>
+            </button>
+        </div>
+
+        <div id="step-code" class="space-y-5 hidden">
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Tasdiqlash kodi</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-500"><i class="fa-solid fa-key"></i></span>
+                    <input type="text" id="code-input" placeholder="Kod" maxlength="6"
+                        class="w-full bg-slate-900/60 border border-slate-700 rounded-xl py-3.5 text-center text-xl font-bold tracking-widest text-white focus:outline-none focus:border-emerald-500">
+                </div>
+            </div>
+            <button onclick="verifyCode()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl shadow-lg transition-all">
+                Kodni tasdiqlash
+            </button>
+        </div>
+    </div>
+
+    <div id="profile-setup-container" class="w-full max-w-md glass-panel rounded-2xl p-8 shadow-2xl mx-auto hidden space-y-5">
+        <div class="text-center">
+            <h2 class="text-2xl font-bold text-white">Profilni sozlash</h2>
+            <p class="text-slate-400 text-xs mt-1">ZipChat ekotizimida oʻz profilingizni yarating</p>
+        </div>
+        <div class="flex flex-col items-center gap-2">
+            <div class="relative w-24 h-24 bg-slate-800 rounded-full border border-slate-700 flex items-center justify-center overflow-hidden" id="profile-avatar-preview">
+                <i class="fa-solid fa-user text-3xl text-slate-500"></i>
+            </div>
+            <label class="cursor-pointer text-xs text-indigo-400 hover:text-indigo-300 font-medium mt-1">
+                <i class="fa-solid fa-camera mr-1"></i> Rasm havolasini qoʻyish
+                <input type="text" id="avatar-url-input" placeholder="https://image.url/avatar.jpg" class="mt-2 w-full bg-slate-900 text-xs text-white p-2 rounded-lg border border-slate-700 focus:outline-none">
+            </label>
+        </div>
+        <div class="space-y-3">
+            <input type="text" id="setup-firstname" placeholder="Ismingiz (Majburiy)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500">
+            <input type="text" id="setup-lastname" placeholder="Familiyangiz" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500">
+            <textarea id="setup-bio" placeholder="Bio (Oʻzingiz haqingizda)" class="w-full h-20 bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+        </div>
+        <button onclick="saveProfile()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition-all">
+            Messenjerga kirish
+        </button>
+    </div>
+
+    <div id="messenger-container" class="w-full max-w-6xl h-[90vh] glass-panel rounded-2xl shadow-2xl overflow-hidden hidden flex transition-all duration-300">
+        
+        <div class="w-1/3 border-r border-slate-700/50 flex flex-col bg-slate-900/40">
+            <div class="p-4 border-b border-slate-700/50 flex justify-between items-center bg-slate-900/60">
+                <div class="flex items-center gap-3">
+                    <img id="my-avatar" src="" class="w-10 h-10 rounded-xl object-cover hidden">
+                    <div id="my-avatar-placeholder" class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center font-bold text-white"></div>
+                    <div>
+                        <h3 class="font-bold text-sm text-white truncate max-w-[120px]" id="my-name">Foydalanuvchi</h3>
+                        <span class="text-[11px] text-emerald-400 flex items-center gap-1"><span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span> online</span>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="openCreateChannelModal()" class="text-slate-400 hover:text-indigo-400 p-2 rounded-lg hover:bg-slate-800" title="Kanal ochish"><i class="fa-solid fa-bullhorn"></i></button>
+                    <button onclick="location.reload()" class="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-slate-800"><i class="fa-solid fa-power-off"></i></button>
+                </div>
+            </div>
+
+            <div class="p-3 border-b border-slate-800/50">
+                <div class="relative flex gap-2">
+                    <div class="relative flex-1">
+                        <input type="text" id="search-phone-input" placeholder="Raqam qidirish: 901234567" class="w-full bg-slate-950/50 border border-slate-800 rounded-xl py-2 pl-9 pr-4 text-xs text-slate-300 focus:outline-none focus:border-indigo-500">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-[11px] text-slate-500"></i>
+                    </div>
+                    <button onclick="searchUserByPhone()" class="bg-indigo-600 hover:bg-indigo-500 px-3 rounded-xl text-xs font-bold text-white">Qidirish</button>
+                </div>
+            </div>
+
+            <div id="chats-list" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+        </div>
+
+        <div id="active-chat-window" class="flex-1 flex flex-col bg-slate-950/20 hidden">
+            <div class="p-4 border-b border-slate-700/50 bg-slate-900/40 flex items-center gap-3">
+                <div id="chat-header-avatar" class="w-10 h-10 bg-slate-700 rounded-xl flex items-center justify-center font-bold text-white"></div>
+                <div>
+                    <h4 id="chat-header-name" class="font-bold text-sm text-white">Tanlangan Chat</h4>
+                    <p id="chat-header-status" class="text-[11px] text-slate-400">...</p>
+                </div>
+            </div>
+
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
+
+            <div class="p-4 bg-slate-900/40 border-t border-slate-700/50 flex flex-col gap-2">
+                <div id="file-preview-area" class="hidden text-xs bg-slate-950/60 p-2 rounded-xl flex justify-between items-center text-amber-400 border border-amber-500/20">
+                    <span id="file-preview-name"></span>
+                    <button onclick="cancelFileSelection()" class="text-rose-400"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <div class="relative">
+                        <button onclick="triggerFileInput()" class="text-slate-400 hover:text-indigo-400 p-1"><i class="fa-solid fa-paperclip text-lg"></i></button>
+                        <input type="file" id="media-file-input" class="hidden" accept="image/*,video/*,audio/*" onchange="handleFileSelect(event)">
+                    </div>
+                    <input type="text" id="message-input" onkeypress="handleKeyPress(event)" placeholder="Xabar yozing..." class="flex-1 bg-slate-900/80 border border-slate-700 rounded-xl py-3 px-4 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <button onclick="sendMessage()" class="w-11 h-11 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl flex items-center justify-center shadow-lg"><i class="fa-solid fa-paper-plane text-sm"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <div id="no-chat-selected" class="flex-1 flex flex-col justify-center items-center text-slate-500">
+            <i class="fa-solid fa-comments text-6xl mb-4 text-slate-700"></i>
+            <p class="text-sm">Yozishmani boshlash uchun chat tanlang yoki foydalanuvchi qidiring.</p>
+        </div>
+    </div>
+
+    <div id="channel-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="w-full max-w-sm glass-panel p-6 rounded-2xl space-y-4">
+            <h3 class="text-lg font-bold text-white">Yangi Kanal yaratish</h3>
+            <input type="text" id="channel-name-input" placeholder="Kanal nomi" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm text-white focus:outline-none">
+            <textarea id="channel-desc-input" placeholder="Kanal tavsifi (Bio)" class="w-full h-16 bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm text-white focus:outline-none resize-none"></textarea>
+            <div class="flex gap-2 justify-end">
+                <button onclick="closeCreateChannelModal()" class="bg-transparent hover:bg-slate-800 text-slate-400 px-4 py-2 rounded-xl text-xs">Bekor qilish</button>
+                <button onclick="createNewChannel()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-bold">Yaratish</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- FIREBASE KONFIGURATSIYASI ---
+        const firebaseConfig = { databaseURL: "https://zipchat-8052e-default-rtdb.asia-southeast1.firebasedatabase.app/" };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let generatedCode = null;
+        let userPhone = null;
+        let myUid = null; 
+        let activeChatId = null;
+        let activeChatType = 'user'; 
+        let selectedFileBase64 = null;
+        let selectedFileType = null;
+        let selectedFileName = null;
+
+        // --- MANA SHU FUNKSIYA ENDI XATOSIZ ISHLAYDI ---
+        function sendVerificationCode() {
+            const inputEl = document.getElementById('phone-input');
+            if (!inputEl) {
+                alert("Xatolik: 'phone-input' maydoni topilmadi!");
+                return;
+            }
+
+            let phoneField = inputEl.value.trim();
+            
+            // Faqat raqamlarni qoldirish
+            phoneField = phoneField.replace(/\D/g, ''); 
+
+            // Agar 998 yozilgan bo'lsa kesib tashlash
+            if (phoneField.startsWith('998')) {
+                phoneField = phoneField.substring(3);
+            }
+
+            // 9 ta raqam qolganini tekshirish
+            if (phoneField.length !== 9) {
+                alert("Iltimos, raqamni toʻgʻri formatda kiriting! (Masalan: 905140...)");
+                return;
+            }
+
+            userPhone = "+998" + phoneField;
+            generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+            // Tugmani bloklash va matnini o'zgartirish
+            const btn = document.querySelector('#step-phone button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<span>Yuborilmoqda...</span> <i class="fa-solid fa-spinner animate-spin"></i>`;
+            btn.disabled = true;
+
+            database.ref('tg_binds').once('value', (snapshot) => {
+                let foundChatId = null;
+                snapshot.forEach((childSnapshot) => {
+                    const data = childSnapshot.val();
+                    if (data.phone && data.phone.replace(/\s+/g, '').includes(phoneField)) {
+                        foundChatId = childSnapshot.key;
+                    }
+                });
+
+                if (foundChatId) {
+                    myUid = foundChatId;
+                    
+                    // Kodni Firebase'ga yozish
+                    database.ref('tg_binds/' + foundChatId).update({
+                        auth_code: generatedCode,
+                        timestamp: Date.now()
+                    }).then(() => {
+                        // Make Webhook so'rovi
+                        return fetch("https://hook.eu1.make.com/wty34ezokt4okbrpg5eknbhek4gc4wmu", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ chat_id: foundChatId, code: generatedCode })
+                        });
+                    })
+                    .then(() => {
+                        // Ekranlarni almashtirish
+                        document.getElementById('step-phone').classList.add('hidden');
+                        document.getElementById('step-code').classList.remove('hidden');
+                    })
+                    .catch((err) => {
+                        alert("Xatolik yuz berdi: " + err.message);
+                    })
+                    .finally(() => {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    });
+                } else {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    alert("Avval Telegram botimizga (@zipchat_auth_bot) kirib, 'Kontaktni ulashish' tugmasini bosing!");
+                    window.open("https://t.me/zipchat_auth_bot", "_blank");
+                }
+            });
+        }
+
+        function verifyCode() {
+            const enteredCode = document.getElementById('code-input').value.trim();
+            if (enteredCode === generatedCode) {
+                database.ref('users/' + myUid).once('value', (snapshot) => {
+                    document.getElementById('auth-container').classList.add('hidden');
+                    if (snapshot.exists()) {
+                        loadMessenger();
+                    } else {
+                        document.getElementById('profile-setup-container').classList.remove('hidden');
+                    }
+                });
+            } else {
+                alert("Xato kod kiritdingiz!");
+            }
+        }
+
+        function saveProfile() {
+            const fname = document.getElementById('setup-firstname').value.trim();
+            const lname = document.getElementById('setup-lastname').value.trim();
+            const bio = document.getElementById('setup-bio').value.trim();
+            const avatar = document.getElementById('avatar-url-input').value.trim();
+
+            if (!fname) {
+                alert("Ismingizni kiriting!");
+                return;
+            }
+
+            database.ref('users/' + myUid).set({
+                firstname: fname,
+                lastname: lname,
+                bio: bio || "ZipChat xavfsiz tarmogʻida",
+                avatar: avatar || "",
+                phone: userPhone
+            }).then(() => {
+                document.getElementById('profile-setup-container').classList.add('hidden');
+                loadMessenger();
+            });
+        }
+
+        function loadMessenger() {
+            document.getElementById('messenger-container').classList.remove('hidden');
+            document.getElementById('messenger-container').classList.add('flex');
+
+            database.ref('users/' + myUid).once('value', (snapshot) => {
+                const u = snapshot.val();
+                document.getElementById('my-name').innerText = u.firstname + (u.lastname ? " " + u.lastname : "");
+                if (u.avatar) {
+                    document.getElementById('my-avatar').src = u.avatar;
+                    document.getElementById('my-avatar').classList.remove('hidden');
+                    document.getElementById('my-avatar-placeholder').classList.add('hidden');
+                } else {
+                    document.getElementById('my-avatar-placeholder').innerText = u.firstname.charAt(0).toUpperCase();
+                }
+            });
+
+            listenToMyChats();
+        }
+
+        function searchUserByPhone() {
+            const query = document.getElementById('search-phone-input').value.trim().replace(/\D/g, '');
+            if (!query) return;
+
+            database.ref('users').once('value', (snapshot) => {
+                let foundId = null;
+                let foundData = null;
+
+                snapshot.forEach((child) => {
+                    const u = child.val();
+                    if (u.phone && u.phone.includes(query)) {
+                        foundId = child.key;
+                        foundData = u;
+                    }
+                });
+
+                if (foundId) {
+                    if (foundId === myUid) return;
+                    openChat(foundId, foundData.firstname + " " + (foundData.lastname || ""), 'user');
+                } else {
+                    alert("Bunday foydalanuvchi topilmadi!");
+                }
+            });
+        }
+
+        function listenToMyChats() {
+            database.ref('users').on('value', (snapshot) => {
+                const listArea = document.getElementById('chats-list');
+                listArea.innerHTML = ""; 
+
+                snapshot.forEach((child) => {
+                    if (child.key !== myUid) {
+                        const u = child.val();
+                        const html = `
+                            <div onclick="openChat('${child.key}', '${u.firstname} ${u.lastname || ''}', 'user')" class="flex items-center gap-3 p-3 hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all">
+                                <div class="w-10 h-10 bg-indigo-600/30 text-indigo-400 rounded-xl flex items-center justify-center font-bold text-sm">
+                                    ${u.firstname.charAt(0)}
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-bold text-xs text-white truncate">${u.firstname} ${u.lastname || ''}</h4>
+                                    <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.bio || u.phone}</p>
+                                </div>
+                            </div>
+                        `;
+                        listArea.insertAdjacentHTML('beforeend', html);
+                    }
+                });
+            });
+
+            database.ref('channels').on('value', (chanSnapshot) => {
+                const listArea = document.getElementById('chats-list');
+                chanSnapshot.forEach((child) => {
+                    const c = child.val();
+                    const html = `
+                        <div onclick="openChat('${child.key}', '${c.name}', 'channel')" class="flex items-center gap-3 p-3 hover:bg-slate-800/50 rounded-xl cursor-pointer transition-all border-l-2 border-amber-500/30">
+                            <div class="w-10 h-10 bg-amber-500/20 text-amber-400 rounded-xl flex items-center justify-center font-bold text-sm">
+                                <i class="fa-solid fa-bullhorn text-xs"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-bold text-xs text-amber-400 truncate">${c.name} [Kanal]</h4>
+                                <p class="text-[11px] text-slate-400 truncate mt-0.5">${c.desc || ''}</p>
+                            </div>
+                        </div>
+                    `;
+                    listArea.insertAdjacentHTML('beforeend', html);
+                });
+            });
+        }
+
+        function openChat(id, name, type) {
+            activeChatId = id;
+            activeChatType = type;
+
+            document.getElementById('no-chat-selected').classList.add('hidden');
+            const chatWin = document.getElementById('active-chat-window');
+            chatWin.classList.remove('hidden'); chatWin.classList.add('flex');
+
+            document.getElementById('chat-header-name').innerText = name;
+            document.getElementById('chat-header-status').innerText = type === 'channel' ? "rasmiy kanal" : "online";
+            document.getElementById('chat-header-avatar').innerText = name.charAt(0).toUpperCase();
+
+            const msgRefPath = type === 'channel' ? 'channel_messages/' + id : 'messages/' + getRoomId(myUid, id);
+            
+            database.ref(msgRefPath).off();
+            database.ref(msgRefPath).on('value', (snapshot) => {
+                const msgArea = document.getElementById('chat-messages');
+                msgArea.innerHTML = "";
+
+                snapshot.forEach((child) => {
+                    const m = child.val();
+                    const isMe = m.senderId === myUid;
+                    
+                    let mediaHtml = "";
+                    if (m.file) {
+                        if (m.fileType.startsWith('image/')) {
+                            mediaHtml = `<img src="${m.file}" class="max-w-xs rounded-xl mt-1 mb-1 border border-slate-700">`;
+                        } else if (m.fileType.startsWith('video/')) {
+                            mediaHtml = `<video src="${m.file}" controls class="max-w-xs rounded-xl mt-1 mb-1 border border-slate-700"></video>`;
+                        } else if (m.fileType.startsWith('audio/')) {
+                            mediaHtml = `<audio src="${m.file}" controls class="w-64 mt-1 mb-1"></audio>`;
+                        }
+                    }
+
+                    const html = `
+                        <div class="flex gap-3 max-w-lg ${isMe ? 'ml-auto justify-end' : ''}">
+                            <div class="${isMe ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-slate-800 text-slate-100 rounded-tl-none'} rounded-2xl p-3 shadow-md">
+                                <span class="block text-[10px] text-slate-400 font-bold mb-1">${m.senderName || 'ZipChatter'}</span>
+                                ${mediaHtml}
+                                ${m.text ? `<p class="text-sm">${m.text}</p>` : ''}
+                                <span class="block text-[9px] text-slate-400 text-right mt-1">Yuborildi</span>
+                            </div>
+                        </div>
+                    `;
+                    msgArea.insertAdjacentHTML('beforeend', html);
+                });
+                msgArea.scrollTop = msgArea.scrollHeight;
+            });
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            if (!text && !selectedFileBase64) return;
+
+            const msgRefPath = activeChatType === 'channel' ? 'channel_messages/' + activeChatId : 'messages/' + getRoomId(myUid, activeChatId);
+            
+            database.ref('users/' + myUid).once('value', (snap) => {
+                const myProfile = snap.val();
+                database.ref(msgRefPath).push().set({
+                    senderId: myUid,
+                    senderName: myProfile.firstname,
+                    text: text,
+                    file: selectedFileBase64 || null,
+                    fileType: selectedFileType || null,
+                    fileName: selectedFileName || null,
+                    timestamp: Date.now()
+                }).then(() => {
+                    input.value = "";
+                    cancelFileSelection();
+                });
+            });
+        }
+
+        function triggerFileInput() { document.getElementById('media-file-input').click(); }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            selectedFileType = file.type;
+            selectedFileName = file.name;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                selectedFileBase64 = e.target.result;
+                document.getElementById('file-preview-area').classList.remove('hidden');
+                document.getElementById('file-preview-name').innerText = `Biriktirildi: ${file.name}`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function cancelFileSelection() {
+            selectedFileBase64 = null; selectedFileType = null; selectedFileName = null;
+            document.getElementById('media-file-input').value = "";
+            document.getElementById('file-preview-area').classList.add('hidden');
+        }
+
+        function openCreateChannelModal() { document.getElementById('channel-modal').classList.remove('hidden'); document.getElementById('channel-modal').classList.add('flex'); }
+        function closeCreateChannelModal() { document.getElementById('channel-modal').classList.add('hidden'); }
+        
+        function createNewChannel() {
+            const name = document.getElementById('channel-name-input').value.trim();
+            const desc = document.getElementById('channel-desc-input').value.trim();
+            if (!name) return;
+
+            database.ref('channels').push().set({ name: name, desc: desc, creator: myUid }).then(() => {
+                closeCreateChannelModal();
+                document.getElementById('channel-name-input').value = "";
+                document.getElementById('channel-desc-input').value = "";
+            });
+        }
+
+        function getRoomId(uid1, uid2) { return uid1 < uid2 ? uid1 + "_" + uid2 : uid2 + "_" + uid1; }
+        function handleKeyPress(event) { if (event.key === "Enter") sendMessage(); }
+    </script>
+</body>
+</html>
